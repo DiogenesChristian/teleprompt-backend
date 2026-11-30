@@ -30,7 +30,9 @@ module.exports = {
   // Endereços do frontend liberados no CORS, separados por vírgula. * = todos.
   CORS_ORIGIN: env.CORS_ORIGIN || '*',
   // Serviço de IA em Python (revisão do roteiro).
-  AI_SERVICE_URL: (env.AI_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, ''),
+  AI_SERVICE_URL: ((env.AI_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '').match(/^https?:\/\//i)
+    ? (env.AI_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '')
+    : 'https://' + (env.AI_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '')),
   AI_TIMEOUT_MS: +(env.AI_TIMEOUT_MS || 8000),
   // Deepgram: API pública de reconhecimento de fala em tempo real.
   DEEPGRAM_API_KEY: env.DEEPGRAM_API_KEY || '',

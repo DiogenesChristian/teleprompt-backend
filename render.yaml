@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: globoflow-ai
+    runtime: python
+    rootDir: ai-service-python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+
+  - type: web
+    name: globoflow-backend
+    runtime: node
+    rootDir: backend-node
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: JWT_SECRET
+        generateValue: true
+      - key: EDITOR_CODE
+        sync: false
+      - key: CORS_ORIGIN
+        value: "*"
+      - key: MONGODB_URI
+        sync: false
+      - key: AI_SERVICE_URL
+        fromService:
+          type: web
+          name: globoflow-ai
+          property: host
+      - key: AI_TIMEOUT_MS
+        value: 8000
+      - key: LIVE_EDIT_ROLES
+        value: "Jornalista / Editor,Produtor"
+      - key: LIVE_EDIT_APPROVAL
+        value: manter-se-editor
