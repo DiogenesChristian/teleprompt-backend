@@ -95,6 +95,8 @@ class Tracker {
     this.pace = [];
     this.lastFinalAt = null;
     this.interimText = null;
+    this.interimAnchors = [];
+    this.interimAt = null;
     this.spoken = [];          
     this.lastMatchAt = null;
     this.aligned = false;
@@ -136,6 +138,7 @@ class Tracker {
       (this.script.anchors || []).forEach((a) => { this.states[a.id] = prev[a.id] || 'pendente'; });
     }
     if (old && typeof old.pos === 'number') {
+      this.clearInterim();
       this.pos = this.remap(old);
       this.unmatched = 0;
       this.missedSince = null;
@@ -162,13 +165,18 @@ class Tracker {
   }
 
   setAnchor(id, state) { if (this.states[id]) this.states[id] = state; }
+  clearInterim() {
+    this.interimText = null;
+    this.interimAnchors = [];
+    this.interimAt = null;
+  }
   setPosition(wordIndex) {
     this.pos = Math.max(0, Math.min(this.words.length, wordIndex | 0));
     this.unmatched = 0;
     this.spoken = [];
     this.pace = [];
     this.lastFinalAt = null;
-    this.interimText = null;
+    this.clearInterim();
     this.lastMatchAt = null;
     this.aligned = false;
     this.missedSince = null;
@@ -182,20 +190,24 @@ class Tracker {
     now = now ?? Date.now();
     if (!isFinal) {
       // Parciais substituem a hipótese anterior; nunca confirmam âncoras ou ritmo.
-      if (text === this.interimText) return this.snapshot(now);
+      if (text === this.interimText && now - this.interimAt < READING_MS) return this.snapshot(now);
       this.interimText = text;
+      this.interimAt = now;
+      this.interimAnchors = [];
       const hypothesis = words(text);
       if (!hypothesis.length) return this.snapshot(now);
       const committed = this.spoken, pos = this.pos;
       this.spoken = committed.concat(hypothesis.map((w) => ({ w, t: now })));
       const matched = this.align();
+      const recent = this.spoken.filter((word) => now - word.t < READING_MS);
+      this.interimAnchors = this.matchAnchors(recent, true);
       this.spoken = committed;
       this.pos = this.offScript ? pos : Math.max(pos, this.pos);
       this.aligned = matched;
       if (matched) this.lastMatchAt = now;
       return this.snapshot(now);
     }
-    this.interimText = null;
+    this.clearInterim();
     const ws = words(text);
     if (!ws.length) return this.snapshot(now);
     if (this.lastFinalAt !== null && now > this.lastFinalAt) {
@@ -284,7 +296,12 @@ class Tracker {
   }
 
   markAnchors() {
-    const recent = this.spoken.slice(-40).map((x) => x.w);
+    this.matchAnchors(this.spoken, false).forEach((id) => { this.states[id] = 'dita'; });
+  }
+
+  matchAnchors(spoken, exact) {
+    const recent = spoken.slice(-40).map((x) => x.w);
+    const matches = [];
     this.anchorInfo.forEach((info) => {
       if (this.states[info.a.id] !== 'pendente') return;
       let from = 0, matched = true, first = true;
@@ -293,14 +310,15 @@ class Tracker {
         const start = first ? 0 : from;
         const end = first ? recent.length : Math.min(recent.length, from + MAX_ANCHOR_GAP + 1);
         for (let i = start; i < end; i++) {
-          if (same(recent[i], token)) { found = i; break; }
+          if (exact ? recent[i] === token : same(recent[i], token)) { found = i; break; }
         }
         if (found < 0) { matched = false; break; }
         from = found + 1;
         first = false;
       }
-      if (matched) this.states[info.a.id] = 'dita';
+      if (matched) matches.push(info.a.id);
     });
+    return matches;
   }
 
   behind() {
@@ -419,6 +437,8 @@ class Tracker {
       // a fala está batendo com o roteiro agora (usado para começar a rolar sozinho)
       reading: this.aligned && !this.offScript && (now ?? Date.now()) - this.lastMatchAt < READING_MS,
       anchors: Object.assign({}, this.states),
+      interimAnchors: (now ?? Date.now()) - this.interimAt < READING_MS
+        ? this.interimAnchors.filter((id) => this.states[id] === 'pendente') : [],
       behind: this.behind(),
       offScript: this.offScript,
       bridge: this.bridge,

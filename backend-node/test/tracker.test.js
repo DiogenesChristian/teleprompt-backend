@@ -2,6 +2,21 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Tracker, words } = require('../src/speech/tracker');
 
+test('sublinha a âncora durante a fala e só confirma com a transcrição final', () => {
+  const tracker = new Tracker({
+    blocks: [{ id: 'b', text: 'As obras começam pelo Nordeste.' }],
+    anchors: [{ id: 'a', blockId: 'b', text: 'pelo Nordeste' }]
+  });
+  const partial = tracker.push('as obras começam pelo Nordeste', false, 1000);
+  assert.deepEqual(partial.interimAnchors, ['a']);
+  assert.equal(partial.anchors.a, 'pendente');
+  assert.deepEqual(tracker.snapshot(5000).interimAnchors, []);
+  assert.deepEqual(tracker.push('as obras começam pelo Norte', false, 1100).interimAnchors, []);
+  const final = tracker.push('as obras começam pelo Nordeste', true, 1200);
+  assert.deepEqual(final.interimAnchors, []);
+  assert.equal(final.anchors.a, 'dita');
+});
+
 const script = () => ({
   id: 'rt', durationSec: 60,
   blocks: [
