@@ -112,11 +112,11 @@ function createHub({ server, cfg, db, openSpeech }) {
 
   function emitTracker(ws, snap) {
     const prev = ws.lastSnap;
-    ws.lastSnap = snap;
     // evita mensagens repetidas: só envia se algo mudou
-    const key = JSON.stringify([snap.pos, snap.block, snap.reading, snap.anchors, snap.behind, snap.offScript, snap.bridge && snap.bridge.text, snap.cutPlan, snap.wpm]);
+    const key = JSON.stringify([snap.pos, snap.block, snap.reading, snap.anchors, snap.interimAnchors, snap.behind, snap.offScript, snap.bridge && snap.bridge.text, snap.cutPlan, snap.wpm]);
     if (prev && prev.key === key) return;
     snap.key = key;
+    ws.lastSnap = snap;
     send(ws, Object.assign({ type: 'tracker' }, snap, { key: undefined }));
   }
   function onText(ws, text, final) {
@@ -182,6 +182,7 @@ function createHub({ server, cfg, db, openSpeech }) {
           }
           case 'speech:start': {
             stopSpeech(ws);
+            if (ws.tracker) ws.tracker.clearInterim();
             if (msg.engine === 'deepgram') {
               if (!cfg.DEEPGRAM_API_KEY) { send(ws, { type: 'speech:error', message: 'Deepgram não configurada no servidor.' }); break; }
               let session = null;
@@ -205,6 +206,10 @@ function createHub({ server, cfg, db, openSpeech }) {
             break;
           case 'speech:stop':
             stopSpeech(ws);
+            if (ws.tracker) {
+              ws.tracker.clearInterim();
+              emitTracker(ws, ws.tracker.snapshot());
+            }
             break;
           case 'clock':
             ws.clockAt = Date.now(); // esta tela está apresentando
