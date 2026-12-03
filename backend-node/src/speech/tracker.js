@@ -212,7 +212,7 @@ class Tracker {
       if (exactAdvance) this.pos = prefixEnd;
       const matched = exactAdvance || this.align();
       const recent = this.spoken.filter((word) => now - word.t < READING_MS);
-      this.interimAnchors = this.matchAnchors(recent, true);
+      this.interimAnchors = this.matchAnchors(recent);
       this.spoken = committed;
       this.pos = this.offScript ? pos : Math.max(pos, this.pos);
       this.aligned = matched;
@@ -308,21 +308,21 @@ class Tracker {
   }
 
   markAnchors() {
-    this.matchAnchors(this.spoken, false).forEach((id) => { this.states[id] = 'dita'; });
+    this.matchAnchors(this.spoken).forEach((id) => { this.states[id] = 'dita'; });
   }
 
-  matchAnchors(spoken, exact) {
+  matchAnchors(spoken) {
     const recent = spoken.slice(-40).map((x) => x.w);
     const matches = [];
     this.anchorInfo.forEach((info) => {
-      if (this.states[info.a.id] !== 'pendente') return;
+      if (this.states[info.a.id] !== 'pendente' || !info.key.length) return;
       let from = 0, matched = true, first = true;
       for (const token of info.key) {
         let found = -1;
         const start = first ? 0 : from;
         const end = first ? recent.length : Math.min(recent.length, from + MAX_ANCHOR_GAP + 1);
         for (let i = start; i < end; i++) {
-          if (exact ? recent[i] === token : same(recent[i], token)) { found = i; break; }
+          if (same(recent[i], token)) { found = i; break; }
         }
         if (found < 0) { matched = false; break; }
         from = found + 1;

@@ -2,6 +2,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Tracker, words } = require('../src/speech/tracker');
 
+test('mostra a âncora durante a transcrição aproximada e retira a marca quando há correção', () => {
+  const tracker = new Tracker({
+    blocks: [{ id: 'b', text: 'Falamos sobre transporte público.' }],
+    anchors: [{ id: 'a', blockId: 'b', text: 'transporte público' }]
+  });
+  const partial = tracker.push('falamos sobre transporti público', false, 1000);
+  assert.deepEqual(partial.interimAnchors, ['a']);
+  assert.equal(partial.anchors.a, 'pendente');
+  const corrected = tracker.push('falamos sobre ensino público', false, 1100);
+  assert.deepEqual(corrected.interimAnchors, []);
+  assert.equal(corrected.anchors.a, 'pendente');
+});
+
 test('avança com o prefixo exato de parciais sem esperar a palavra incerta', () => {
   const tracker = new Tracker({ blocks: [{ id: 'b', text: 'Recife recebe novas obras amanhã.' }], anchors: [] });
   assert.equal(tracker.push('Recife', false, 1000).pos, 1);
