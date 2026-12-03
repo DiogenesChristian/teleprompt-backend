@@ -2,6 +2,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Tracker, words } = require('../src/speech/tracker');
 
+test('avança com o prefixo exato de parciais sem esperar a palavra incerta', () => {
+  const tracker = new Tracker({ blocks: [{ id: 'b', text: 'Recife recebe novas obras amanhã.' }], anchors: [] });
+  assert.equal(tracker.push('Recife', false, 1000).pos, 1);
+  assert.equal(tracker.push('Recife recebe novas estágios', false, 1100).pos, 3);
+  assert.equal(tracker.push('Recife recebe novas obras outra', false, 1200).pos, 4);
+  assert.equal(tracker.push('Recife recebe novas obras amanhã', true, 1300).pos, 5);
+});
+
+test('uma palavra parcial isolada não faz o roteiro saltar para um trecho distante', () => {
+  const tracker = new Tracker({ blocks: [{ id: 'b', text: 'Boa noite. Agora vamos ao Recife.' }], anchors: [] });
+  assert.equal(tracker.push('Recife', false, 1000).pos, 0);
+});
+
 test('sublinha a âncora durante a fala e só confirma com a transcrição final', () => {
   const tracker = new Tracker({
     blocks: [{ id: 'b', text: 'As obras começam pelo Nordeste.' }],

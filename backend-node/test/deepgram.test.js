@@ -17,7 +17,11 @@ test('Deepgram revisa parciais e ignora final duplicado por intervalo de áudio'
     onError: (err) => { errors.push(err); finish(); }
   });
   try {
-    const [ws] = await connected;
+    const [ws, request] = await connected;
+    const params = new URL(request.url, 'http://localhost').searchParams;
+    assert.equal(params.get('interim_results'), 'true');
+    assert.equal(params.get('no_delay'), 'true');
+    assert.equal(params.get('endpointing'), '180');
     const send = (text, final, start, duration) => ws.send(JSON.stringify({ type: 'Results', start, duration, is_final: final, channel: { alternatives: [{ transcript: text }] } }));
     send('a ministra', false, 0, 1);
     send('a ministra Helena', false, 0, 2);

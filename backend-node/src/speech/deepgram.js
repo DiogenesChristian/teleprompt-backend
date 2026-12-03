@@ -15,8 +15,9 @@ function openDeepgram(cfg, { onText, onError, onClose }) {
     language: cfg.DEEPGRAM_LANGUAGE,
     interim_results: 'true',   // resultados parciais enquanto a pessoa fala
     smart_format: 'true',      // números e datas formatados ("12 bilhões")
+    no_delay: 'true',          // entrega o texto disponível sem esperar o fim de números e datas
     punctuate: 'true',
-    endpointing: '300'         // fecha a frase após 300 ms de silêncio
+    endpointing: '180'         // fecha o segmento mais cedo em pausas breves
   });
   const ws = new WebSocket(cfg.DEEPGRAM_URL + '?' + params.toString(), {
     headers: { Authorization: 'Token ' + cfg.DEEPGRAM_API_KEY }

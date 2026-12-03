@@ -97,6 +97,7 @@ class Tracker {
     this.interimText = null;
     this.interimAnchors = [];
     this.interimAt = null;
+    this.interimStart = null;
     this.spoken = [];          
     this.lastMatchAt = null;
     this.aligned = false;
@@ -169,6 +170,7 @@ class Tracker {
     this.interimText = null;
     this.interimAnchors = [];
     this.interimAt = null;
+    this.interimStart = null;
   }
   setPosition(wordIndex) {
     this.pos = Math.max(0, Math.min(this.words.length, wordIndex | 0));
@@ -191,14 +193,24 @@ class Tracker {
     if (!isFinal) {
       // Parciais substituem a hipótese anterior; nunca confirmam âncoras ou ritmo.
       if (text === this.interimText && now - this.interimAt < READING_MS) return this.snapshot(now);
+      if (now - this.interimAt >= READING_MS) this.interimStart = null;
       this.interimText = text;
       this.interimAt = now;
       this.interimAnchors = [];
       const hypothesis = words(text);
       if (!hypothesis.length) return this.snapshot(now);
       const committed = this.spoken, pos = this.pos;
+      if (this.interimStart === null) this.interimStart = pos;
       this.spoken = committed.concat(hypothesis.map((w) => ({ w, t: now })));
-      const matched = this.align();
+      // O provedor reenvia a frase parcial inteira, inclusive a última palavra ainda instável.
+      // Avance pelo prefixo exato a partir do início do segmento sem esperar essa palavra.
+      let exact = 0;
+      while (exact < hypothesis.length && hypothesis[exact] === this.words[this.interimStart + exact]) exact++;
+      const prefixEnd = this.interimStart + exact;
+      const exactAdvance = !this.offScript && prefixEnd > pos &&
+        (exact >= 2 || (exact === 1 && hypothesis[0].length >= 5 && !STOP.has(hypothesis[0])));
+      if (exactAdvance) this.pos = prefixEnd;
+      const matched = exactAdvance || this.align();
       const recent = this.spoken.filter((word) => now - word.t < READING_MS);
       this.interimAnchors = this.matchAnchors(recent, true);
       this.spoken = committed;
