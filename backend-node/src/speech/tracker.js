@@ -41,6 +41,21 @@ function words(text) {
     .map((w) => NUMS[w] || w);
 }
 
+// Normalize numeric expressions only for anchor matching; keep script word offsets intact.
+function normalizeAnchorNumbers(tokens) {
+  const out = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (/^\d+$/.test(token) && tokens[i + 1] === 'mil') {
+      out.push(String(Number(token) * 1000));
+      i++;
+    } else {
+      out.push(token);
+    }
+  }
+  return out;
+}
+
 function lev1(a, b) {
   
   if (Math.abs(a.length - b.length) > 1) return false;
@@ -123,7 +138,8 @@ class Tracker {
     this.anchorInfo = (this.script.anchors || []).map((a) => {
       const bi = this.script.blocks.findIndex((b) => b.id === a.blockId);
       const toks = words(a.text);
-      const key = toks.filter((w) => !STOP.has(w));
+      const normalized = normalizeAnchorNumbers(toks);
+      const key = normalized.filter((w) => !STOP.has(w));
       let start = -1;
       if (bi >= 0) {
         const s = this.blockStart[bi], e = bi + 1 < this.blockStart.length ? this.blockStart[bi + 1] : this.words.length;
@@ -132,7 +148,7 @@ class Tracker {
         }
         if (start < 0) start = s;
       }
-      return { a, block: bi, start, end: start + toks.length, key: key.length ? key : toks };
+      return { a, block: bi, start, end: start + toks.length, key: key.length ? key : normalized };
     });
     if (this.states) {
       this.states = {};
@@ -312,7 +328,7 @@ class Tracker {
   }
 
   matchAnchors(spoken) {
-    const recent = spoken.slice(-40).map((x) => x.w);
+    const recent = normalizeAnchorNumbers(spoken.slice(-60).map((x) => x.w));
     const matches = [];
     this.anchorInfo.forEach((info) => {
       if (this.states[info.a.id] !== 'pendente' || !info.key.length) return;
